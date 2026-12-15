@@ -18,8 +18,15 @@ from concurrent.futures import ProcessPoolExecutor, ThreadPoolExecutor
 
 import httpx
 
+# Tesseract and OpenCV each spawn a thread per core; with one process per core that
+# oversubscribes the CPU many times over. One thread each.
+os.environ.setdefault("OMP_THREAD_LIMIT", "1")
+os.environ.setdefault("OMP_NUM_THREADS", "1")
+
 sys.path.insert(0, os.path.join(os.path.dirname(__file__), ".."))
 import cv2  # noqa: E402
+
+cv2.setNumThreads(1)
 import numpy as np  # noqa: E402
 
 from app.services.boards import board_providers  # noqa: E402
@@ -130,7 +137,7 @@ def main() -> int:
                                 "candidates": sum(r["candidates"] for r in rows)})
                 total_cells += 1
                 total_photos += len(ims)
-                print(f"area {total_cells}: {len(ims)} photos, {results[-1]['candidates']} coloured patches, {len(hints)} boards", flush=True)
+                print(f"{time.strftime('%H:%M:%S')} area {total_cells}: {len(ims)} photos, {results[-1]['candidates']} coloured patches, {len(hints)} boards", flush=True)
             if results:
                 r = call(api.post, "/api/street/results", json={"results": results})
                 total_marked += r.json()["marked"]

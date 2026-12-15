@@ -25,4 +25,5 @@ jobs:
         env:
           BRI_SCANNER_KEY: ${{ secrets.BRI_SCANNER_KEY }}
           SCAN_MINUTES: "50"
+          OMP_THREAD_LIMIT: "1"
         run: python scanner/street_scan.py

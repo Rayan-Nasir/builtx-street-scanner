@@ -83,7 +83,14 @@ def read_crop(img: np.ndarray, box: tuple[int, int, int, int, str]) -> str:
     if box[4] == "yellow":
         # Yellow boards carry dark or red lettering: treat anything not yellow-ish as ink.
         white = 255 - cv2.inRange(hsv, np.array((12, 90, 120), np.uint8), np.array((40, 255, 255), np.uint8))
-    frac = float(np.count_nonzero(white)) / white.size
+    # Measure lettering inside the board itself, not the padding around it.
+    oy, ox = int((y - max(0, y - py)) * scale), int((x - max(0, x - px)) * scale)
+    inner = white[oy: oy + int(bh * scale), ox: ox + int(bw * scale)]
+    frac = float(np.count_nonzero(inner)) / max(1, inner.size)
+    # Ignore whatever sits around the board (it only confuses the reader).
+    clean = np.zeros_like(white)
+    clean[oy: oy + inner.shape[0], ox: ox + inner.shape[1]] = inner
+    white = clean
     # A brand board has white lettering covering a modest share of it; skip plain patches.
     if not 0.03 <= frac <= 0.6:
         return ""

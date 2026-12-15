@@ -1,0 +1,28 @@
+# BUILTX AI PVT LTD — Copyright © 2026 BuiltX AI Pvt Ltd. All rights reserved.
+# Reads public street photos (Mapillary) for payment-provider boards and posts matches to the BuiltX app.
+name: Street photo scan
+on:
+  workflow_dispatch:
+  schedule:
+    - cron: "5 * * * *" # hourly; each run scans ~50 minutes
+concurrency: scan
+jobs:
+  scan:
+    runs-on: ubuntu-latest
+    timeout-minutes: 58
+    strategy:
+      fail-fast: false
+      matrix:
+        worker: [1, 2, 3, 4]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+      - run: pip install -q opencv-python-headless==5.1.0.95 numpy==2.5.5 httpx==0.29.0
+      - name: Scan
+        env:
+          BRI_SCANNER_KEY: ${{ secrets.BRI_SCANNER_KEY }}
+          SCAN_MINUTES: "50"
+        run: python scanner/street_scan.py

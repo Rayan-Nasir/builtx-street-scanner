@@ -73,6 +73,21 @@ def read(args: tuple[dict, bytes]) -> dict | None:
     return {"imageId": im["id"], "lat": im["lat"], "lng": im["lng"], "providers": provs, "evidence": evidence[:3], "candidates": ncand}
 
 
+def call(fn, *a, **kw):
+    """The app can be restarting (deploys, free-plan wake-up): retry for up to ~10 minutes."""
+    for i in range(20):
+        try:
+            r = fn(*a, **kw)
+            if r.status_code < 500:
+                r.raise_for_status()
+                return r
+            print("app busy: HTTP", r.status_code)
+        except httpx.TransportError as e:
+            print("app unreachable:", type(e).__name__)
+        time.sleep(30)
+    raise RuntimeError("app did not answer")
+
+
 def main() -> int:
     if not KEY:
         print("BRI_SCANNER_KEY is not set")
@@ -83,8 +98,7 @@ def main() -> int:
     total_cells = total_photos = total_marked = 0
     with ProcessPoolExecutor() as cpu, ThreadPoolExecutor(16) as net:
         while time.time() < end:
-            w = api.get("/api/street/work", params={"limit": 4})
-            w.raise_for_status()
+            w = call(api.get, "/api/street/work", params={"limit": 4})
             job = w.json()
             if not job["cells"]:
                 print("All areas scanned.")
@@ -118,8 +132,7 @@ def main() -> int:
                 total_photos += len(ims)
                 print(f"area {total_cells}: {len(ims)} photos, {results[-1]['candidates']} coloured patches, {len(hints)} boards", flush=True)
             if results:
-                r = api.post("/api/street/results", json={"results": results})
-                r.raise_for_status()
+                r = call(api.post, "/api/street/results", json={"results": results})
                 total_marked += r.json()["marked"]
     print(f"Done: {total_cells} areas, {total_photos} photos, {total_marked} shops marked")
     return 0

@@ -83,7 +83,7 @@ def main() -> int:
     total_cells = total_photos = total_marked = 0
     with ProcessPoolExecutor() as cpu, ThreadPoolExecutor(16) as net:
         while time.time() < end:
-            w = api.get("/api/street/work", params={"limit": 10})
+            w = api.get("/api/street/work", params={"limit": 4})
             w.raise_for_status()
             job = w.json()
             if not job["cells"]:

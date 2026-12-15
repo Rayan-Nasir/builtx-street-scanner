@@ -27,7 +27,7 @@ COLOURS = {
     "red": [((0, 140, 100), (9, 255, 255)), ((170, 140, 100), (180, 255, 255))],
     "yellow": [((15, 140, 140), (35, 255, 255))],
 }
-MAX_CROPS = 8
+MAX_CROPS = 5
 
 
 def _tess(img: np.ndarray, psm: int) -> str:
@@ -80,9 +80,14 @@ def read_crop(img: np.ndarray, box: tuple[int, int, int, int, str]) -> str:
     hsv = cv2.cvtColor(crop, cv2.COLOR_BGR2HSV)
     # Brand boards use white lettering on the colour: make white pixels black text on white.
     white = cv2.inRange(hsv, np.array((0, 0, 170), np.uint8), np.array((180, 70, 255), np.uint8))
-    text_img = 255 - white
-    gray = cv2.cvtColor(crop, cv2.COLOR_BGR2GRAY)
-    return _tess(text_img, 6) + "\n" + _tess(gray, 11)
+    if box[4] == "yellow":
+        # Yellow boards carry dark or red lettering: treat anything not yellow-ish as ink.
+        white = 255 - cv2.inRange(hsv, np.array((12, 90, 120), np.uint8), np.array((40, 255, 255), np.uint8))
+    frac = float(np.count_nonzero(white)) / white.size
+    # A brand board has white lettering covering a modest share of it; skip plain patches.
+    if not 0.03 <= frac <= 0.6:
+        return ""
+    return _tess(255 - white, 6)
 
 
 def board_providers(img: np.ndarray) -> tuple[list[str], list[str]]:

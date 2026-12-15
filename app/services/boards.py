@@ -9,6 +9,7 @@ fuzzy matching for OCR slips (e.g. "easypalsa", "jazzcas").
 """
 from __future__ import annotations
 
+import os
 import re
 import shutil
 import subprocess
@@ -35,7 +36,8 @@ def _tess(img: np.ndarray, psm: int) -> str:
     if not ok:
         return ""
     try:
-        r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", str(psm)], input=buf.tobytes(), capture_output=True, timeout=20)
+        env = {**os.environ, "OMP_THREAD_LIMIT": "1"}  # many tesseract threads at once slow everything down
+        r = subprocess.run(["tesseract", "stdin", "stdout", "--psm", str(psm)], input=buf.tobytes(), capture_output=True, timeout=20, env=env)
         return r.stdout.decode("utf-8", "ignore")
     except (subprocess.TimeoutExpired, OSError):
         return ""
